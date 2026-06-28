@@ -1,0 +1,68 @@
+[package]
+name = "zinc-scanner"
+version = "0.1.0"
+edition = "2021"
+description = "Stateless Orchard view-only scanner & UFVK utility for Zcash — derive UFVKs, scan shielded memos (e.g. ZINC inscriptions) via lightwalletd, and build PCZTs. Runs alongside your node/zebrad."
+license = "MIT"
+repository = "https://github.com/FungeLLC/zinc-scanner"
+keywords = ["zcash", "orchard", "lightwalletd", "ufvk", "pczt"]
+categories = ["command-line-utilities", "cryptography"]
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+anyhow = "1.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_bytes = "0.11"
+postcard = { version = "1.0", features = ["alloc"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+hex = "0.4"
+
+# For BIP-39 mnemonic -> seed derivation
+bip39 = "2.0"
+hmac = "0.12"
+sha2 = "0.10"
+
+# Zcash libraries — librustzcash fork pinned to the commit that makes the PCZT
+# struct fields public for external construction (branch `public-pczt-api`,
+# forked from ChainSafe/librustzcash). Pulled by git so this repo builds for
+# anyone with no vendoring/submodule step.
+#   https://github.com/FungeLLC/librustzcash/commit/a2198a9c
+pczt = { git = "https://github.com/FungeLLC/librustzcash", rev = "a2198a9ca8ab9adbc8d34db1d677a8bfa9f93b2b", default-features = false, features = ["orchard", "sapling", "transparent", "tx-extractor", "io-finalizer", "signer", "prover"] }
+zcash_primitives = { git = "https://github.com/FungeLLC/librustzcash", rev = "a2198a9ca8ab9adbc8d34db1d677a8bfa9f93b2b" }
+zcash_proofs = { git = "https://github.com/FungeLLC/librustzcash", rev = "a2198a9ca8ab9adbc8d34db1d677a8bfa9f93b2b", default-features = false, features = ["bundled-prover"] }
+zcash_protocol = { git = "https://github.com/FungeLLC/librustzcash", rev = "a2198a9ca8ab9adbc8d34db1d677a8bfa9f93b2b" }
+zcash_address = { git = "https://github.com/FungeLLC/librustzcash", rev = "a2198a9ca8ab9adbc8d34db1d677a8bfa9f93b2b" }
+zcash_transparent = { git = "https://github.com/FungeLLC/librustzcash", rev = "a2198a9ca8ab9adbc8d34db1d677a8bfa9f93b2b", features = ["transparent-inputs"] }
+zip32 = "0.2"
+orchard = "0.14"
+sapling = { package = "sapling-crypto", version = "0.4", default-features = false }
+zcash_note_encryption = "0.4"
+
+# incrementalmerkletree 0.8 matches orchard 0.14's MerkleHashOrchard (NU6.2).
+incrementalmerkletree_v5 = { package = "incrementalmerkletree", version = "0.5" }
+incrementalmerkletree = { version = "0.8", features = ["legacy-api"] }
+
+# gRPC client for lightwalletd — pinned to versions compatible with the above.
+tonic = { version = "0.9", features = ["tls", "tls-roots"] }
+prost = "0.11"
+prost-types = "0.11"
+tokio-stream = "0.1"
+
+# Binary serialization for parsing tree states from lightwalletd
+bincode = "1.3"
+base64 = "0.21"
+subtle = "2.6" # Force newer subtle with CtOption::into_option()
+blake2b_simd = "1.0"
+rand = "0.8"
+secp256k1 = "0.27"
+
+[build-dependencies]
+tonic-build = "0.9"
+
+[lints.rust]
+# The vendored zcash crates gate some code behind `cfg(zcash_unstable)`.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(zcash_unstable, values("zfuture"))'] }
+
+# orchard 0.14.0 (crates.io) carries the NU6.2 fixed Orchard Action circuit
+# (GHSA-jfw5-j458-pfv6). No git patch needed — the published release is the fix.

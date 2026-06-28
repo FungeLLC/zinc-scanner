@@ -1,0 +1,13 @@
+# Rust build trees: artefacts hit GitHub's 100 MB hard limit. CI/deploys build
+# their own; never track target/.
+/target/
+**/*.rs.bk
+
+# Runtime caches (decrypted note / witness data derived from a viewing key) —
+# never commit; these are derived, not source.
+data/
+*.log
+
+.DS_Store
+.env
+.env.*
